@@ -39,18 +39,12 @@ App := [].{
 	workspace_dir = "examples/ide/workspace"
 	assets_path = "examples/ide/assets"
 
-	capture_recording = Capture.default
-		.with_path("ide.png")
-		.with_format(Png)
-		.with_max_frames(1)
-		.with_scale(Full)
-		.with_timing(FixedStep)
-
 	init! : RayApp.InitCallback(
 		Model,
 		[
 			PermissionDenied,
 			PathInvalid,
+			InvalidName,
 			NotFound,
 			NotADirectory,
 			AccessRefused,
@@ -69,7 +63,6 @@ App := [].{
 			RootNotFound,
 			RootNotDirectory,
 			RootUnreadable,
-			InvalidExpectedContentHash,
 			ManifestMissing,
 			ManifestUnreadable,
 			ManifestMalformed,
@@ -82,12 +75,19 @@ App := [].{
 		],
 	)
 	init! = |io| {
-		if io.args!().contains("--capture") {
+		if io.read_args!().contains("--capture") {
+			capture_recording = Capture.recording({
+				path: "ide.png",
+				format: Png,
+				limit: Frames(1),
+				scale: Full,
+				timing: FixedStep,
+			}) ? |_| Exit(1)
 			_ = io.capture().start!(capture_recording) ? |_| Exit(1)
 		}
 		workspace = io.files().open_dir!(workspace_dir)?
 		read_workspace = io.files().open_dir_read!(workspace_dir)?
-		font = io.default_font!()?
+		font = io.load_default_font!()?
 		assets = Assets.open!(io.files().open_dir_read!(assets_path)?, IgnoreManifest)?
 		explorer = Explorer.init!(read_workspace, assets)?
 		editor = Editor.init!(workspace, io.clipboard(), assets, "index.html")?

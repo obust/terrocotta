@@ -1,6 +1,6 @@
 ## Minimal counter with increment and decrement buttons.
 app [Model, Msg, program] {
-	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.12.2/A8Dt5CorYsEtHFh8h7SfMtpzSy73UWbaB5Twy9JoYS1U.tar.zst",
+	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.14.0/default-FVprsBFbDLgQMWXEvpcuwJTuakRAeq1dV6jcfG71n8B8.tar.zst",
 	tc: "../package/main.roc",
 }
 
@@ -28,10 +28,9 @@ Msg : [
 
 configure : List(Str) -> App.Config
 configure = |_args| {
-	App.default
-		.with_title("Counter Example")
-		.with_size({ width: 320, height: 210 })
-		.with_output_dir("captures")
+	title: "Counter Example",
+	size: { width: 320, height: 210 },
+	output_dir: "captures",
 }
 
 init! : App.InitCallback(AppModel, [])

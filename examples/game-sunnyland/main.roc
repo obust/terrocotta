@@ -1,5 +1,5 @@
 app [Model, Msg, program] {
-	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.12.2/A8Dt5CorYsEtHFh8h7SfMtpzSy73UWbaB5Twy9JoYS1U.tar.zst",
+	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.14.0/default-FVprsBFbDLgQMWXEvpcuwJTuakRAeq1dV6jcfG71n8B8.tar.zst",
 	tc: "../../package/main.roc",
 }
 
@@ -23,44 +23,51 @@ Model : Program.State(AppModel, Msg)
 
 Msg : [Frame(Game.Controls), Ui(UI.Msg)]
 
-capture_recording = Capture.default.with_path("sunnyland.png").with_format(Png).with_max_frames(12).with_scale(Full).with_timing(FixedStep)
-
 configure : List(Str) -> RayApp.Config
-configure = |_args| RayApp.default
-	.with_title("Terrocotta: Sunnyland")
-	.with_size({ width: 1152, height: 768 })
-	.with_resizable(Bool.True)
-	.with_exit_key(NoExitKey)
-	.with_permission(Directory(GameAssets.assets_dir, ReadOnly))
-	.with_output_dir("captures")
-	.with_frame_pacing(Uncapped)
+configure = |_args| {
+	title: "Terrocotta: Sunnyland",
+	size: { width: 1152, height: 768 },
+	resizing: Resizable,
+	exit_key: NoExitKey,
+	permissions: [Directory({ path: GameAssets.assets_dir, mode: ReadOnly })],
+	output_dir: "captures",
+	frame_pacing: Uncapped,
+}
 
 axis : Bool, Bool -> F32
 axis = |negative, positive| if (negative and positive) 0 else if (negative) -1 else if (positive) 1 else 0
 
 read_controls : Devices.Snapshot -> Game.Controls
 read_controls = |input| {
-	left = input.key_down(KeyLeft) or input.key_down(KeyA)
-	right = input.key_down(KeyRight) or input.key_down(KeyD)
+	left = input.is_key_down(KeyLeft) or input.is_key_down(KeyA)
+	right = input.is_key_down(KeyRight) or input.is_key_down(KeyD)
 	{
 		move_x: axis(left, right),
-		down_down: input.key_down(KeyDown) or input.key_down(KeyS),
-		jump_down: input.key_down(KeySpace),
-		jump_pressed: input.key_pressed(KeySpace),
-		confirm_pressed: input.key_pressed(KeyEnter),
-		pause_pressed: input.key_pressed(KeyEscape),
-		restart_pressed: input.key_pressed(KeyR),
+		down_down: input.is_key_down(KeyDown) or input.is_key_down(KeyS),
+		jump_down: input.is_key_down(KeySpace),
+		jump_pressed: input.is_key_pressed(KeySpace),
+		confirm_pressed: input.is_key_pressed(KeyEnter),
+		pause_pressed: input.is_key_pressed(KeyEscape),
+		restart_pressed: input.is_key_pressed(KeyR),
 	}
 }
 
 init! = |io| {
-	if io.args!().contains("--capture") {
+	args = io.read_args!()
+	if args.contains("--capture") {
+		capture_recording = Capture.recording({
+			path: "sunnyland.png",
+			format: Png,
+			limit: Frames(12),
+			scale: Full,
+			timing: FixedStep,
+		}) ? |_| Exit(1)
 		_ = io.capture().start!(capture_recording) ? |_| Exit(1)
 	}
 	assets = GameAssets.load!(io)?
 	level = Level.room
 	initial_world = Game.new(level)
-	world = if io.args!().contains("--capture-play") {
+	world = if args.contains("--capture-play") {
 		{ ..initial_world, state: Playing }
 	} else initial_world
 	Ok({ assets, level, world })
@@ -68,10 +75,13 @@ init! = |io| {
 
 handle_event! : GameAssets, Game.Event => {}
 handle_event! = |assets, event| match event {
-	GameStarted => if !assets.music.is_playing!() {
-		assets.music.set_looping!(Bool.True)
-		assets.music.set_volume!(0.45)
-		assets.music.play!()
+	GameStarted => match assets.music.read_playback_state!() {
+		Playing => {}
+		Stopped | Unavailable => {
+			assets.music.set_repeat!(Looping)
+			assets.music.set_volume!(0.45)
+			assets.music.play!()
+		}
 	}
 	Jumped | PickupCollected(_, _) | EnemyStomped(_, _) | PlayerHurt | PlayerRespawned | PlayerDied | AllPickupsCollected | WonEvent => {}
 }

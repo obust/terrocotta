@@ -1,7 +1,7 @@
 ## A todo list composed from independently routed views with Element.map:
 ## each entry is its own Todo component, and the new-entry form is another.
 app [Model, Msg, program] {
-	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.12.2/A8Dt5CorYsEtHFh8h7SfMtpzSy73UWbaB5Twy9JoYS1U.tar.zst",
+	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.14.0/default-FVprsBFbDLgQMWXEvpcuwJTuakRAeq1dV6jcfG71n8B8.tar.zst",
 	tc: "../package/main.roc",
 }
 
@@ -103,10 +103,9 @@ Model : Program.State(AppModel, Msg)
 
 configure : List(Str) -> App.Config
 configure = |_args| {
-	App.default
-		.with_title("Todo Example")
-		.with_size({ width: 420, height: 210 })
-		.with_output_dir("captures")
+	title: "Todo Example",
+	size: { width: 420, height: 210 },
+	output_dir: "captures",
 }
 
 init! : App.InitCallback(AppModel, [FontError])
@@ -114,7 +113,7 @@ init! = |io| {
 	Ok({
 		todos: [Todo.init("Learn Roc"), Todo.init("Learn Terrocotta"), Todo.init("Build application")],
 		form: TodoForm.init(),
-		font: io.default_font!() ? |_| FontError,
+		font: io.load_default_font!() ? |_| FontError,
 	})
 }
 

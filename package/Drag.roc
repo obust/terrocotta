@@ -13,6 +13,7 @@ import Event
 import Geom exposing [Pos]
 import Layout
 import LayoutTypes
+import rr.Devices
 import rr.Mouse
 
 Drag := [].{
@@ -55,10 +56,11 @@ Drag := [].{
 	## of what is under the pointer. The per-frame button snapshot is derived
 	## from the structural mouse record passed in.
 	advance :
-		Layout(payload), Dict(U64, List(Event.Handler(msg))), List(U64), DragState, { x : F32, y : F32, buttons : List(U8), .. } -> Try({ drag : DragState, messages : List(msg) }, Layout.LayoutError)
+		Layout(payload), Dict(U64, List(Event.Handler(msg))), List(U64), DragState, Mouse.Snapshot -> Try({ drag : DragState, messages : List(msg) }, Layout.LayoutError)
 	advance = |layout, bindings, hovered, drag_state, mouse| {
+		pos = mouse.position()
 		input = {
-			pointer: { x: mouse.x, y: mouse.y },
+			pointer: { x: pos.x, y: pos.y },
 			left: left_button(mouse),
 		}
 		match drag_state {
@@ -198,13 +200,13 @@ Drag := [].{
 
 	## Derive the left button lifecycle for this frame from the raw mouse state.
 	left_button :
-		{ buttons : List(U8), .. } -> MouseButton
+		Mouse.Snapshot -> MouseButton
 	left_button = |mouse| {
-		if Mouse.button_pressed(mouse, Left) {
+		if mouse.is_button_pressed(Left) {
 			Pressed
-		} else if Mouse.button_released(mouse, Left) {
+		} else if mouse.is_button_released(Left) {
 			Released
-		} else if Mouse.button_down(mouse, Left) {
+		} else if mouse.is_button_down(Left) {
 			Down
 		} else {
 			Idle
@@ -251,11 +253,7 @@ expect {
 		Ok({ layout, hovered }) => {
 			root_id = hovered.get(0)?
 			bindings = Dict.empty().insert(root_id, [OnDragStart(Box.box(|_| "start"))])
-			input = {
-				x: drag_test_press.x,
-				y: drag_test_press.y,
-				buttons: [3],
-			}
+			input = Devices.none.with_mouse_position({ x: drag_test_press.x, y: drag_test_press.y }).with_mouse_button_down(Left).with_mouse_button_pressed(Left).mouse
 			result = Drag.advance(layout, bindings, hovered, Idle, input)?
 			result.messages == ["start"]
 				and match result.drag {
@@ -279,16 +277,8 @@ expect {
 					OnDragMove(Box.box(|event| event)),
 				],
 			)
-			press_input = {
-				x: drag_test_press.x,
-				y: drag_test_press.y,
-				buttons: [3],
-			}
-			move_input = {
-				x: 150,
-				y: 150,
-				buttons: [1],
-			}
+			press_input = Devices.none.with_mouse_position({ x: drag_test_press.x, y: drag_test_press.y }).with_mouse_button_down(Left).with_mouse_button_pressed(Left).mouse
+			move_input = Devices.none.with_mouse_position({ x: 150, y: 150 }).with_mouse_button_down(Left).mouse
 			started = Drag.advance(layout, bindings, hovered, Idle, press_input)?
 			moved = Drag.advance(layout, bindings, [root_id], started.drag, move_input)?
 			match moved.messages.get(0) {
@@ -322,16 +312,8 @@ expect {
 					),
 				],
 			)
-			press_input = {
-				x: drag_test_press.x,
-				y: drag_test_press.y,
-				buttons: [3],
-			}
-			release_input = {
-				x: 150,
-				y: 150,
-				buttons: [4],
-			}
+			press_input = Devices.none.with_mouse_position({ x: drag_test_press.x, y: drag_test_press.y }).with_mouse_button_down(Left).with_mouse_button_pressed(Left).mouse
+			release_input = Devices.none.with_mouse_position({ x: 150, y: 150 }).with_mouse_button_released(Left).mouse
 			started = Drag.advance(layout, bindings, hovered, Idle, press_input)?
 			released = Drag.advance(layout, bindings, [root_id], started.drag, release_input)?
 			released.messages == ["end"]
@@ -351,11 +333,7 @@ expect {
 		Ok({ layout, hovered }) => {
 			root_id = hovered.get(0)?
 			bindings = Dict.empty().insert(root_id, [OnClick("click")])
-			input = {
-				x: drag_test_press.x,
-				y: drag_test_press.y,
-				buttons: [3],
-			}
+			input = Devices.none.with_mouse_position({ x: drag_test_press.x, y: drag_test_press.y }).with_mouse_button_down(Left).with_mouse_button_pressed(Left).mouse
 			result = Drag.advance(layout, bindings, hovered, Idle, input)?
 			result.messages == []
 				and match result.drag {
@@ -373,11 +351,7 @@ expect {
 		Ok({ layout, hovered }) => {
 			root_id = hovered.get(0)?
 			bindings = Dict.empty().insert(root_id, [OnDragStart(Box.box(|_| "start"))])
-			input = {
-				x: drag_test_press.x,
-				y: drag_test_press.y,
-				buttons: [],
-			}
+			input = Devices.none.with_mouse_position({ x: drag_test_press.x, y: drag_test_press.y }).mouse
 			result = Drag.advance(layout, bindings, hovered, Idle, input)?
 			result.messages == []
 				and match result.drag {
@@ -400,16 +374,8 @@ expect {
 					OnDragMove(Box.box(|_| "move")),
 				],
 			)
-			press_input = {
-				x: drag_test_press.x,
-				y: drag_test_press.y,
-				buttons: [3],
-			}
-			gap_input = {
-				x: 150,
-				y: 150,
-				buttons: [],
-			}
+			press_input = Devices.none.with_mouse_position({ x: drag_test_press.x, y: drag_test_press.y }).with_mouse_button_down(Left).with_mouse_button_pressed(Left).mouse
+			gap_input = Devices.none.with_mouse_position({ x: 150, y: 150 }).mouse
 			started = Drag.advance(layout, bindings, hovered, Idle, press_input)?
 			gapped = Drag.advance(layout, bindings, [root_id], started.drag, gap_input)?
 			gapped.messages == []
@@ -435,11 +401,7 @@ expect {
 				Dict.empty()
 					.insert(child_id, [OnClick("click")])
 					.insert(parent_id, [OnDragStart(Box.box(|_| "start"))])
-			input = {
-				x: 5,
-				y: 5,
-				buttons: [3],
-			}
+			input = Devices.none.with_mouse_position({ x: 5, y: 5 }).with_mouse_button_down(Left).with_mouse_button_pressed(Left).mouse
 			result = Drag.advance(layout, bindings, hovered, Idle, input)?
 			result.messages == ["start"]
 				and match result.drag {

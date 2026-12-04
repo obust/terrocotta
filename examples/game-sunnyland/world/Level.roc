@@ -56,7 +56,7 @@ Level := {
 
 	camera_target : Level, Math.Vec2 -> Math.Vec2
 	camera_target = |level, wanted| {
-		{ x: Math.clamp(wanted.x, view_width * 0.5, level.bounds.width - view_width * 0.5), y: Math.clamp(wanted.y, view_height * 0.5, level.bounds.height - view_height * 0.5) }
+		{ x: Math.clamp(wanted.x, { min: view_width * 0.5, max: level.bounds.width - view_width * 0.5 }), y: Math.clamp(wanted.y, { min: view_height * 0.5, max: level.bounds.height - view_height * 0.5 }) }
 	}
 
 }

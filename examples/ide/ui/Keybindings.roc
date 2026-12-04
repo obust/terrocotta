@@ -55,22 +55,22 @@ commands_for_context = |input, context| match Keybindings.registered.find_first(
 chord_pressed : Devices.Snapshot, Keybindings.KeyChord -> Bool
 chord_pressed = |input, chord| {
 	requires_shift = chord.contains(KeyLeftShift) or chord.contains(KeyRightShift)
-	shift_down = Keys.key_down(input, KeyLeftShift) or Keys.key_down(input, KeyRightShift)
+	shift_down = input.is_key_down(KeyLeftShift) or input.is_key_down(KeyRightShift)
 	modifiers_down = chord.drop_last(1).fold(Bool.True, |all_down, key| all_down and chord_key_down(input, key))
 	match chord.last() {
-		Ok(key) => shift_down == requires_shift and modifiers_down and Keys.key_pressed(input, key)
+		Ok(key) => shift_down == requires_shift and modifiers_down and input.is_key_pressed(key)
 		Err(_) => Bool.False
 	}
 }
 
 chord_key_down : Devices.Snapshot, Keys.Key -> Bool
 chord_key_down = |input, key| match key {
-	KeyLeftControl | KeyRightControl => Keys.key_down(input, KeyLeftSuper)
-		or Keys.key_down(input, KeyRightSuper)
-		or Keys.key_down(input, KeyLeftControl)
-		or Keys.key_down(input, KeyRightControl)
-	KeyLeftShift | KeyRightShift => Keys.key_down(input, KeyLeftShift) or Keys.key_down(input, KeyRightShift)
-	_ => Keys.key_down(input, key)
+	KeyLeftControl | KeyRightControl => input.is_key_down(KeyLeftSuper)
+		or input.is_key_down(KeyRightSuper)
+		or input.is_key_down(KeyLeftControl)
+		or input.is_key_down(KeyRightControl)
+	KeyLeftShift | KeyRightShift => input.is_key_down(KeyLeftShift) or input.is_key_down(KeyRightShift)
+	_ => input.is_key_down(key)
 }
 
 chord_label : Keybindings.KeyChord -> Str

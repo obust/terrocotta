@@ -31,7 +31,7 @@ Game := [].{
 
 	update : Level, World, Controls, F32 -> (World, List(Event))
 	update = |level, world, controls, raw_dt| {
-		dt = Math.clamp(raw_dt, 0, 0.05)
+		dt = Math.clamp(raw_dt, { min: 0, max: 0.05 })
 		match world.state {
 			Title => if (controls.confirm_pressed) ({ ..world, state: Instructions }, []) else (world, [])
 			Instructions => if controls.confirm_pressed {
@@ -45,7 +45,7 @@ Game := [].{
 }
 
 overlap : Math.Rect, Math.Rect -> Bool
-overlap = |a, b| Math.left(a) < Math.right(b) and Math.right(a) > Math.left(b) and Math.top(a) < Math.bottom(b) and Math.bottom(a) > Math.top(b)
+overlap = |a, b| a.left() < b.right() and a.right() > b.left() and a.top() < b.bottom() and a.bottom() > b.top()
 
 step : Level, Game.World, Game.Controls, F32 -> (Game.World, List(Game.Event))
 step = |level, world, controls, dt| {
@@ -71,7 +71,7 @@ step = |level, world, controls, dt| {
 	var $next_player = player
 	for enemy in enemies {
 		if enemy.active and overlap(Fox.body($next_player), Enemy.body(enemy)) {
-			is_stomp = $next_player.velocity.y > 0 and Math.bottom(Fox.body($next_player)) < enemy.pos.y
+			is_stomp = $next_player.velocity.y > 0 and Fox.body($next_player).bottom() < enemy.pos.y
 			if is_stomp {
 				$next_player = { ..$next_player, velocity: { x: $next_player.velocity.x, y: -200 } }
 				$events = $events.append(Game.Event.EnemyStomped(enemy.kind, enemy.pos))
@@ -108,7 +108,7 @@ step = |level, world, controls, dt| {
 	if dead and !fallen {
 		$events = $events.append(Game.Event.PlayerDied)
 	}
-	({ ..world, state, player: player2, enemies: $next_enemies, pickups: $next_pickups, effects: $next_effects, collected: $collected, camera: Level.camera_target(level, player2.pos), elapsed: world.elapsed + dt, goal_flash: if (unlocked) 1 else Math.clamp(world.goal_flash - dt, 0, 1) }, $events)
+	({ ..world, state, player: player2, enemies: $next_enemies, pickups: $next_pickups, effects: $next_effects, collected: $collected, camera: Level.camera_target(level, player2.pos), elapsed: world.elapsed + dt, goal_flash: if (unlocked) 1 else Math.clamp(world.goal_flash - dt, { min: 0, max: 1 }) }, $events)
 }
 
 neutral_controls : Game.Controls

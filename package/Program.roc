@@ -39,11 +39,11 @@ ScrollState : {
 
 default_scroll_state : ScrollState
 default_scroll_state = {
-	position: { x: 0, y: 0 },
+	position: Pos.{ x: 0, y: 0 },
 	momentum: { x: 0, y: 0 },
 	pointer_active: Bool.False,
-	pointer_origin: { x: 0, y: 0 },
-	scroll_origin: { x: 0, y: 0 },
+	pointer_origin: Pos.{ x: 0, y: 0 },
+	scroll_origin: Pos.{ x: 0, y: 0 },
 	momentum_time: 0,
 }
 
@@ -53,7 +53,7 @@ Program :: [].{
 	Payload : [Canvas(Box(CanvasDraw)), Image(Texture)]
 
 	## A synchronous custom drawing callback over resolved canvas bounds.
-	CanvasDraw : Drawing.Frame, Bounds => Try({}, Drawing.ScopeError)
+	CanvasDraw : Drawing.Frame, Bounds => Try({}, Renderer.ScopeError)
 
 	## Application-facing view specialized to the standard program payload.
 	View(msg) : Element.View(msg, Payload)
@@ -74,9 +74,9 @@ Program :: [].{
 	## update callback receives one message at a time.
 	new = |configure, init!, update!, view| {
 		run! : startup => Try(State(model, msg), [Exit(I64), ..errors])
-			where [startup.default_font! : startup => Try(Font, [AssetNotFound, AssetPathInvalid, AssetReadFailed, PermissionDenied, FontLoadFailed, ResourceLimit])]
+			where [startup.load_default_font! : startup => Try(Font, App.DefaultFontError)]
 		run! = |startup| {
-			font = startup.default_font!().map_err(|_| Exit(1))?
+			font = startup.load_default_font!().map_err(|_| Exit(1))?
 			model = init!(startup)?
 			Ok({
 				model,
@@ -86,7 +86,7 @@ Program :: [].{
 				focused: 0,
 				scroll: Dict.empty(),
 				drag: Idle,
-				screen: { w: 0, h: 0 },
+				screen: Size.{ w: 0, h: 0 },
 			})
 		}
 
@@ -95,7 +95,7 @@ Program :: [].{
 			input = program_input.fields()
 			{ mouse, .. } = input.devices
 			task_messages = input.messages
-			screen = { w: input.window.size.width.to_f32(), h: input.window.size.height.to_f32() }
+			screen = Size.{ w: input.window.size.width.to_f32(), h: input.window.size.height.to_f32() }
 
 			scroll = update_scroll_containers(state.layout, state.scroll, mouse.position(), mouse.wheel_delta()).map_err(|_| Exit(1))?
 			{ messages: event_messages, hovered, focused, drag } = handle_events(state.layout, state.event_bindings, input.devices, state.hovered, state.focused, state.drag).map_err(|_| Exit(1))?
@@ -108,12 +108,14 @@ Program :: [].{
 			}
 
 			var $layout = state.layout.clear()
-			var $event_bindings = Dict.empty()
+			empty_bindings : EventBindings(msg)
+			empty_bindings = Dict.empty()
+			var $event_bindings = empty_bindings
 			for element_op in view($model) {
 				($layout, node) = $layout.update(
 					element_op,
 					|node_id| get_box_status(node_id, hovered, focused, mouse),
-					|node_id| scroll.get(node_id).map_ok(|item| item.position).ok_or({ x: 0, y: 0 }),
+					|node_id| scroll.get(node_id).map_ok(|item| { x: item.position.x, y: item.position.y }).ok_or({ x: 0, y: 0 }),
 				).map_err(|_| Exit(1))?
 				$event_bindings = match node {
 					Node(node_id, Events(events)) => $event_bindings.insert(node_id, events)
@@ -121,10 +123,19 @@ Program :: [].{
 				}
 			}
 
-			$layout = $layout.solve(screen).map_err(|_| Exit(1))?
+			$layout = $layout.solve({ w: screen.w, h: screen.h }).map_err(|_| Exit(1))?
 			cursor = hovered_cursor($layout, hovered)
-			io.set_cursor!(cursor)
-			Ok({ model: $model, layout: $layout, event_bindings: $event_bindings, hovered, focused, scroll, drag, screen })
+			_ = Mouse.set_cursor!(cursor)
+			Ok({
+				model: $model,
+				layout: $layout,
+				event_bindings: $event_bindings,
+				hovered,
+				focused,
+				scroll,
+				drag,
+				screen,
+			})
 		}
 
 		render! = |state, frame| {
@@ -141,17 +152,13 @@ Program :: [].{
 	}
 }
 
-draw_payload! : Drawing.Frame, Bounds, Program.Payload => Try({}, Drawing.ScopeError)
+draw_payload! : Drawing.Frame, Bounds, Program.Payload => Try({}, Renderer.ScopeError)
 draw_payload! = |frame, bounds, payload| match payload {
 	Canvas(draw) => (Box.unbox(draw))(frame, bounds)
 	Image(texture) => {
 		frame.texture!({
 			texture,
-			source: { x: 0, y: 0, width: texture.width, height: texture.height },
-			dest: { x: bounds.position.x, y: bounds.position.y, width: bounds.size.w, height: bounds.size.h },
-			origin: { x: 0, y: 0 },
-			rotation: 0,
-			tint: { r: 255, g: 255, b: 255, a: 255 },
+			placement: Into({ x: bounds.position.x, y: bounds.position.y, width: bounds.size.w, height: bounds.size.h }),
 		})
 		Ok({})
 	}
@@ -178,7 +185,7 @@ clamp_scroll_axis = |mode, current, content, viewport| {
 
 ## Clamp retained state and apply each wheel axis to the deepest hovered
 ## container that scrolls on that axis.
-update_scroll_containers : Layout(payload), Dict(U64, ScrollState), Pos, Pos -> Try(Dict(U64, ScrollState), Layout.LayoutError)
+update_scroll_containers : Layout(payload), Dict(U64, ScrollState), { x : F32, y : F32 }, { x : F32, y : F32 } -> Try(Dict(U64, ScrollState), Layout.LayoutError)
 update_scroll_containers = |layout, scroll, pointer, wheel| {
 	hovered = layout.hover_path(pointer)?
 	containers = layout.scroll_containers()
@@ -188,7 +195,7 @@ update_scroll_containers = |layout, scroll, pointer, wheel| {
 			current = $scroll.get(node.id).ok_or(default_scroll_state)
 			base_x = clamp_scroll_axis(node.overflow.x, current.position.x, node.content_dimensions.w, node.scroll_container_dimensions.w)
 			base_y = clamp_scroll_axis(node.overflow.y, current.position.y, node.content_dimensions.h, node.scroll_container_dimensions.h)
-			position = { x: base_x, y: base_y }
+			position = Pos.{ x: base_x, y: base_y }
 			$scroll = $scroll.insert(node.id, { ..current, position })
 		}
 	}
@@ -198,7 +205,7 @@ update_scroll_containers = |layout, scroll, pointer, wheel| {
 				data = layout.get_scroll_container_data(node_id)
 				current = $scroll.get(node_id).ok_or(default_scroll_state)
 				next_x = clamp_scroll_axis(data.overflow.x, current.position.x + wheel.x * 10, data.content_dimensions.w, data.scroll_container_dimensions.w)
-				$scroll = $scroll.insert(node_id, { ..current, position: { ..current.position, x: next_x } })
+				$scroll = $scroll.insert(node_id, { ..current, position: Pos.{ x: next_x, y: current.position.y } })
 			}
 			NoScrollTarget => {}
 		}
@@ -209,7 +216,7 @@ update_scroll_containers = |layout, scroll, pointer, wheel| {
 				data = layout.get_scroll_container_data(node_id)
 				current = $scroll.get(node_id).ok_or(default_scroll_state)
 				next_y = clamp_scroll_axis(data.overflow.y, current.position.y + wheel.y * 10, data.content_dimensions.h, data.scroll_container_dimensions.h)
-				$scroll = $scroll.insert(node_id, { ..current, position: { ..current.position, y: next_y } })
+				$scroll = $scroll.insert(node_id, { ..current, position: Pos.{ x: current.position.x, y: next_y } })
 			}
 			NoScrollTarget => {}
 		}
@@ -251,7 +258,7 @@ default_box_status = { hovered: Bool.False, pressed: Bool.False, focused: Bool.F
 get_box_status : U64, List(U64), U64, Mouse.Snapshot -> Element.BoxStatus
 get_box_status = |node_index, prev_hovered, focused, mouse| {
 	hovered = prev_hovered.contains(node_index)
-	{ hovered, pressed: hovered and mouse.button_down(Left), focused: node_index == focused, disabled: Bool.False }
+	{ hovered, pressed: hovered and mouse.is_button_down(Left), focused: node_index == focused, disabled: Bool.False }
 }
 
 ## Deepest hovered box that specifies a non-Default cursor, or Default if none do.
@@ -271,7 +278,7 @@ hovered_cursor = |layout, hovered| {
 
 handle_events : Layout(payload), EventBindings(msg), Devices.Snapshot, List(U64), U64, Drag.DragState -> Try({ messages : List(msg), hovered : List(U64), focused : U64, drag : Drag.DragState }, Layout.LayoutError)
 handle_events = |layout, event_bindings, devices, prev_hovered, prev_focused, prev_drag| {
-	{ mouse, keys, text_input, .. } = devices
+	mouse = devices.mouse
 
 	root_index = 0
 	pointer = mouse.position()
@@ -285,7 +292,7 @@ handle_events = |layout, event_bindings, devices, prev_hovered, prev_focused, pr
 
 	# Targeted pointer button events. OnClick retains its current primary-button
 	# press behavior; the explicit phase handlers expose every mouse button.
-	if mouse.button_pressed(Left) and hovered.len() > 0 {
+	if mouse.is_button_pressed(Left) and hovered.len() > 0 {
 		node_index = hovered.get(0)?
 		$msgs = $msgs.concat(get_click_events(event_bindings, node_index))
 	}
@@ -294,7 +301,7 @@ handle_events = |layout, event_bindings, devices, prev_hovered, prev_focused, pr
 		$msgs = $msgs.concat(get_pointer_button_events(event_bindings, node_index, mouse))
 	}
 
-	focused = if mouse.button_pressed(Left) {
+	focused = if mouse.is_button_pressed(Left) {
 		focus_target(event_bindings, hovered, root_index)
 	} else {
 		prev_focused
@@ -302,8 +309,8 @@ handle_events = |layout, event_bindings, devices, prev_hovered, prev_focused, pr
 
 	# Key events
 	$msgs = $msgs.concat(get_input_events(layout, event_bindings, focused, devices)?)
-	$msgs = $msgs.concat(get_key_events(event_bindings, focused, keys))
-	$msgs = $msgs.concat(get_text_input_events(event_bindings, focused, keys, text_input))
+	$msgs = $msgs.concat(get_key_events(event_bindings, focused, devices))
+	$msgs = $msgs.concat(get_text_input_events(event_bindings, focused, devices))
 
 	# Drag gestures
 	{ drag, messages: drag_msgs } = Drag.advance(layout, event_bindings, hovered, prev_drag, mouse)?
@@ -450,9 +457,9 @@ get_pointer_button_events = |bindings, node_index, mouse| {
 			[],
 			|msgs, event| {
 				match event {
-					OnPointerPressed(button, msg) => if (mouse.button_pressed(button)) msgs.append(msg) else msgs
-					OnPointerDown(button, msg) => if (mouse.button_down(button)) msgs.append(msg) else msgs
-					OnPointerReleased(button, msg) => if (mouse.button_released(button)) msgs.append(msg) else msgs
+					OnPointerPressed(button, msg) => if (mouse.is_button_pressed(button)) msgs.append(msg) else msgs
+					OnPointerDown(button, msg) => if (mouse.is_button_down(button)) msgs.append(msg) else msgs
+					OnPointerReleased(button, msg) => if (mouse.is_button_released(button)) msgs.append(msg) else msgs
 					_ => msgs
 				}
 			},
@@ -476,8 +483,8 @@ get_click_events = |bindings, node_index| {
 		)
 }
 
-get_key_events : EventBindings(msg), U64, List(U8) -> List(msg)
-get_key_events = |bindings, focused, keys| {
+get_key_events : EventBindings(msg), U64, Devices.Snapshot -> List(msg)
+get_key_events = |bindings, focused, devices| {
 	bindings
 		.get(focused)
 		.ok_or([])
@@ -486,17 +493,17 @@ get_key_events = |bindings, focused, keys| {
 			[],
 			|msgs, binding| {
 				match binding {
-					OnKeyPressed(key, msg) => if Keys.key_pressed({ keys: keys }, key) {
+					OnKeyPressed(key, msg) => if devices.is_key_pressed(key) {
 						msgs.append(msg)
 					} else {
 						msgs
 					}
-					OnKeyDown(key, msg) => if Keys.key_down({ keys: keys }, key) {
+					OnKeyDown(key, msg) => if devices.is_key_down(key) {
 						msgs.append(msg)
 					} else {
 						msgs
 					}
-					OnKeyReleased(key, msg) => if Keys.key_released({ keys: keys }, key) {
+					OnKeyReleased(key, msg) => if devices.is_key_released(key) {
 						msgs.append(msg)
 					} else {
 						msgs
@@ -540,63 +547,70 @@ get_input_events_for_node = |handlers, input, context| {
 	)
 }
 
-get_text_control_keys : List(U8) -> List(Event.TextControlKey)
-get_text_control_keys = |keys| {
+get_text_control_keys : Devices.Snapshot -> List(Event.TextControlKey)
+get_text_control_keys = |devices| {
 	var $control_keys = []
-	if Keys.key_pressed(
-		{
-			keys: keys,
-		},
-		KeyLeft,
-	) {
+	if devices.is_key_pressed(KeyLeft) {
 		$control_keys = $control_keys.append(KeyLeft)
 	}
-	if Keys.key_pressed(
-		{
-			keys: keys,
-		},
-		KeyRight,
-	) {
+	if devices.is_key_pressed(KeyRight) {
 		$control_keys = $control_keys.append(KeyRight)
 	}
-	if Keys.key_pressed(
-		{
-			keys: keys,
-		},
-		KeyHome,
-	) {
+	if devices.is_key_pressed(KeyHome) {
 		$control_keys = $control_keys.append(KeyHome)
 	}
-	if Keys.key_pressed(
-		{
-			keys: keys,
-		},
-		KeyEnd,
-	) {
+	if devices.is_key_pressed(KeyEnd) {
 		$control_keys = $control_keys.append(KeyEnd)
 	}
-	if Keys.key_pressed(
-		{
-			keys: keys,
-		},
-		KeyBackspace,
-	) {
+	if devices.is_key_pressed(KeyBackspace) {
 		$control_keys = $control_keys.append(KeyBackspace)
 	}
-	if Keys.key_pressed(
-		{
-			keys: keys,
-		},
-		KeyDelete,
-	) {
+	if devices.is_key_pressed(KeyDelete) {
 		$control_keys = $control_keys.append(KeyDelete)
 	}
 	$control_keys
 }
 
-get_text_input_events : EventBindings(msg), U64, List(U8), List(U32) -> List(msg)
-get_text_input_events = |bindings, focused, key_states, codepoints| {
-	control_keys = get_text_control_keys(key_states)
+utf8_to_codepoints : Str -> List(U32)
+utf8_to_codepoints = |text| {
+	bytes = text.to_utf8()
+	len = bytes.len()
+	var $i = 0
+	var $codepoints = []
+	while $i < len {
+		b0 = bytes.get($i).ok_or(0).to_u32()
+		if b0 < 0x80 {
+			$codepoints = $codepoints.append(b0)
+			$i = $i + 1
+		} else if b0 < 0xE0 and $i + 1 < len {
+			b1 = bytes.get($i + 1).ok_or(0).to_u32()
+			cp = (b0 - 0xC0) * 64 + (b1 - 0x80)
+			$codepoints = $codepoints.append(cp)
+			$i = $i + 2
+		} else if b0 < 0xF0 and $i + 2 < len {
+			b1 = bytes.get($i + 1).ok_or(0).to_u32()
+			b2 = bytes.get($i + 2).ok_or(0).to_u32()
+			cp = (b0 - 0xE0) * 4096 + (b1 - 0x80) * 64 + (b2 - 0x80)
+			$codepoints = $codepoints.append(cp)
+			$i = $i + 3
+		} else if $i + 3 < len {
+			b1 = bytes.get($i + 1).ok_or(0).to_u32()
+			b2 = bytes.get($i + 2).ok_or(0).to_u32()
+			b3 = bytes.get($i + 3).ok_or(0).to_u32()
+			cp = (b0 - 0xF0) * 262144 + (b1 - 0x80) * 4096 + (b2 - 0x80) * 64 + (b3 - 0x80)
+			$codepoints = $codepoints.append(cp)
+			$i = $i + 4
+		} else {
+			$i = $i + 1
+		}
+	}
+	$codepoints
+}
+
+get_text_input_events : EventBindings(msg), U64, Devices.Snapshot -> List(msg)
+get_text_input_events = |bindings, focused, devices| {
+	control_keys = get_text_control_keys(devices)
+	codepoints = utf8_to_codepoints(devices.text_input)
 	if codepoints.is_empty() and control_keys.is_empty() {
 		[]
 	} else {
@@ -676,23 +690,24 @@ expect {
 		and deepest_scroll_target([horizontal], [3], YAxis) == NoScrollTarget
 }
 
-## Packed key bits are queried directly through rr.Keys.
+## Packed key bits are queried directly through Devices.Snapshot.
 expect {
 	bindings = Dict.empty().insert(
 		1,
 		[
-			OnKeyPressed(Raw(0), "pressed"),
-			OnKeyDown(Raw(0), "down"),
-			OnKeyReleased(Raw(0), "released"),
+			OnKeyPressed(KeyA, "pressed"),
+			OnKeyDown(KeyA, "down"),
+			OnKeyReleased(KeyB, "released"),
 		],
 	)
-	get_key_events(bindings, 1, [7]) == ["pressed", "down", "released"]
+	devices = Devices.none.with_key_pressed(KeyA).with_key_released(KeyB)
+	get_key_events(bindings, 1, devices) == ["pressed", "down", "released"]
 }
 
 ## Input handlers receive the frame snapshot and their own resolved bounds.
 expect {
 	handlers = [
-		OnInput(Box.box(|input, context| if (Keys.key_pressed(input, KeyP)) ["open:${context.bounds.width.to_str()}:${if (context.focused) "focused" else "blurred"}"] else [])),
+		OnInput(Box.box(|input, context| if (input.is_key_pressed(KeyP)) ["open:${context.bounds.width.to_str()}:${if (context.focused) "focused" else "blurred"}"] else [])),
 	]
 	input = Devices.none.with_key_pressed(KeyP)
 	context : Event.InputContext
@@ -707,27 +722,23 @@ expect {
 		1,
 		[OnTextInput(Box.box(|event| event))],
 	)
-	key_states = Devices.none.with_key_pressed(KeyLeft).with_key_pressed(KeyBackspace).keys
-	get_text_input_events(bindings, 1, [], [0xE9, 0x1F426]) == [{ codepoints: [0xE9, 0x1F426], keys: [] }]
-		and get_text_input_events(bindings, 1, key_states, []) == [{ codepoints: [], keys: [KeyLeft, KeyBackspace] }]
-		and get_text_input_events(bindings, 1, [], []) == []
-		and get_text_input_events(bindings, 2, [], [65]) == []
+	key_devices = Devices.none.with_key_pressed(KeyLeft).with_key_pressed(KeyBackspace)
+	text_devices = Devices.none.with_text_input("é🐦")
+	get_text_input_events(bindings, 1, text_devices) == [{ codepoints: [0xE9, 0x1F426], keys: [] }]
+		and get_text_input_events(bindings, 1, key_devices) == [{ codepoints: [], keys: [KeyLeft, KeyBackspace] }]
+		and get_text_input_events(bindings, 1, Devices.none) == []
+		and get_text_input_events(bindings, 2, Devices.none.with_text_input("A")) == []
 }
 
 pointer_button_test_mouse : Mouse.Snapshot
-pointer_button_test_mouse = {
-	buttons: [3, 4],
-	left: Bool.True,
-	middle: Bool.False,
-	right: Bool.False,
-	wheel: 0,
-	wheel_x: 0,
-	wheel_y: 0,
-	delta_x: 2,
-	delta_y: 3,
-	x: 10,
-	y: 20,
-}
+pointer_button_test_mouse =
+	Devices.none
+		.with_mouse_position({ x: 10, y: 20 })
+		.with_mouse_delta({ x: 2, y: 3 })
+		.with_mouse_button_down(Left)
+		.with_mouse_button_pressed(Left)
+		.with_mouse_button_released(Right)
+		.mouse
 
 ## Pointer phase handlers share RocRay's packed mouse-button semantics.
 expect {

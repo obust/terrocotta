@@ -2,6 +2,7 @@
 import Element
 import Color
 import rr.Font
+import rr.Math
 
 Text := [].{
 	Config : {
@@ -208,7 +209,7 @@ wrapped_width = |lines| {
 	$width
 }
 
-measure_raw : Font, Text.Config, Str -> Font.Size
+measure_raw : Font, Text.Config, Str -> Math.Size
 measure_raw = |font, config, content| {
 	Font.measure(
 		font,

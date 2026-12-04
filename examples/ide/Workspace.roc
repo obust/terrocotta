@@ -27,7 +27,8 @@ discover_dir! = |root, path, depth, allowance| {
 	if depth >= max_depth or allowance == 0 {
 		Ok({ nodes: [], remaining: allowance })
 	} else {
-		entries = root.list!(path)?
+		target = if (path == "") ThisDirectory else At(Files.RelativePath.from_str(path)?)
+		entries = root.list!(target)?
 		visible = sort_entries(entries.keep_if(|entry| !entry.name.starts_with(".") and entry.kind != Other))
 		var $nodes = []
 		var $remaining = allowance

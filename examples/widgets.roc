@@ -1,6 +1,6 @@
 ## Example showcasing theme-aware widgets.
 app [Model, Msg, program] {
-	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.12.2/A8Dt5CorYsEtHFh8h7SfMtpzSy73UWbaB5Twy9JoYS1U.tar.zst",
+	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.14.0/default-FVprsBFbDLgQMWXEvpcuwJTuakRAeq1dV6jcfG71n8B8.tar.zst",
 	tc: "../package/main.roc",
 }
 
@@ -21,20 +21,19 @@ Msg : [SetSliderValue(F32), SetTheme(Theme), ToggleSelect(Bool), SelectOption(U6
 
 configure : List(Str) -> App.Config
 configure = |_args| {
-	App.default
-		.with_title("Widgets Example")
-		.with_size({ width: 640, height: 500 })
-		.with_resizable(True)
-		.with_permission(Directory("examples/tutorial/assets", ReadOnly))
-		.with_default_font({ path: "examples/tutorial/assets/Inter-Regular.ttf", size: 36 })
-		.with_output_dir("captures")
+	title: "Widgets Example",
+	size: { width: 640, height: 500 },
+	resizing: Resizable,
+	permissions: [Directory({ path: "examples/tutorial/assets", mode: ReadOnly })],
+	default_font: FontFile({ path: "examples/tutorial/assets/Inter-Regular.ttf", size: 36 }),
+	output_dir: "captures",
 }
 
 init! : App.InitCallback(AppModel, [FontError])
 init! = |io| {
 	Ok({
 		theme: Theme.dark,
-		font: io.default_font!() ? |_| FontError,
+		font: io.load_default_font!() ? |_| FontError,
 		slider_value: 45,
 		select_open: False,
 		select_selected: 1,

@@ -6,7 +6,7 @@
 ## costs exercise the same rebuild path used by Program.
 
 app [Model, program] {
-	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.12.2/A8Dt5CorYsEtHFh8h7SfMtpzSy73UWbaB5Twy9JoYS1U.tar.zst",
+	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.14.0/default-FVprsBFbDLgQMWXEvpcuwJTuakRAeq1dV6jcfG71n8B8.tar.zst",
 	tc: "../../package/main.roc",
 }
 
@@ -41,7 +41,7 @@ full_rows = 75
 program = { init!, update!, render! }
 
 init! : App.Init(Model, [])
-init! = App.init(App.default, |_io| Ok({ checksum: 0 }))
+init! = App.init({}, |_io| Ok({ checksum: 0 }))
 
 update! : Model, App.Input(Msg), App.Io => Try(Model, [Exit(I64)])
 update! = |model, _input, _io| {

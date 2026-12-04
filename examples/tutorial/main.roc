@@ -1,6 +1,6 @@
 ## Entry point for the interactive Terrocotta tutorial.
 app [Model, Msg, program] {
-	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.12.2/A8Dt5CorYsEtHFh8h7SfMtpzSy73UWbaB5Twy9JoYS1U.tar.zst",
+	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.14.0/default-FVprsBFbDLgQMWXEvpcuwJTuakRAeq1dV6jcfG71n8B8.tar.zst",
 	tc: "../../package/main.roc",
 }
 
@@ -23,27 +23,26 @@ Model : Program.State(App.Model, App.Msg)
 
 Msg : App.Msg
 
-capture_recording = Capture.default
-	.with_path("tutorial.png")
-	.with_format(Png)
-	.with_max_frames(1)
-	.with_scale(Full)
-	.with_timing(FixedStep)
-
 configure : List(Str) -> RayApp.Config
 configure = |_args| {
-	RayApp.default
-		.with_title("Terrocotta Tutorial")
-		.with_size({ width: 1280, height: 800 })
-		.with_resizable(True)
-		.with_permission(Directory("examples/tutorial/assets", ReadOnly))
-		.with_default_font({ path: "examples/tutorial/assets/Inter-Regular.ttf", size: 36 })
-		.with_output_dir("captures")
-		.with_frame_pacing(Uncapped)
+	title: "Terrocotta Tutorial",
+	size: { width: 1280, height: 800 },
+	resizing: Resizable,
+	permissions: [Directory({ path: "examples/tutorial/assets", mode: ReadOnly })],
+	default_font: FontFile({ path: "examples/tutorial/assets/Inter-Regular.ttf", size: 36 }),
+	output_dir: "captures",
+	frame_pacing: Uncapped,
 }
 
 init! = |io| {
-	if io.args!().contains("--capture") {
+	if io.read_args!().contains("--capture") {
+		capture_recording = Capture.recording({
+			path: "tutorial.png",
+			format: Png,
+			limit: Frames(1),
+			scale: Full,
+			timing: FixedStep,
+		}) ? |_| Exit(1)
 		_ = io.capture().start!(capture_recording) ? |_| Exit(1)
 	}
 	store = Assets.open!(io.files().open_dir_read!("examples/tutorial/assets")?, IgnoreManifest)?

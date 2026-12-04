@@ -40,7 +40,7 @@ Scene := [].{
 		robot : Robot.RobotAssets,
 	}
 
-	render! : Draw.Frame, Bounds, Model, RobotKinematics.Solution => Try({}, Draw.ScopeError)
+	render! : Draw.Frame, Bounds, Model, RobotKinematics.Solution => Try({}, [ScopeLimit, ScopeUnavailable])
 	render! = |frame, bounds, model, solution| {
 		render_state = Robot.render_state(solution)
 		camera = model.world.camera_controller.camera
@@ -71,15 +71,13 @@ Scene := [].{
 
 		frame.texture!({
 			texture: resources.scene_target.texture(),
-			source: resources.scene_target.source(),
-			dest: {
+			source: Region(resources.scene_target.source()),
+			placement: Into({
 				x: bounds.position.x + (bounds.size.w - Camera.view_width * fit) * 0.5,
 				y: bounds.position.y + (bounds.size.h - Camera.view_height * fit) * 0.5,
 				width: Camera.view_width * fit,
 				height: Camera.view_height * fit,
-			},
-			origin: { x: 0, y: 0 },
-			rotation: 0,
+			}),
 			tint: Drawing.white_color,
 		})
 		Ok({})

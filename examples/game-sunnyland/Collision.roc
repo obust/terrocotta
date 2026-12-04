@@ -23,12 +23,12 @@ move_x = |body, delta, solids| {
 	var $position = body.x + delta
 	var $hit = Bool.False
 	for solid in solids {
-		if overlap(body.y, Math.bottom(body), solid.y, Math.bottom(solid)) {
-			if delta > 0 and Math.right(body) <= solid.x and $position + body.width >= solid.x {
+		if overlap(body.y, body.bottom(), solid.y, solid.bottom()) {
+			if delta > 0 and body.right() <= solid.x and $position + body.width >= solid.x {
 				$position = F32.min($position, solid.x - body.width)
 				$hit = Bool.True
-			} else if delta < 0 and body.x >= Math.right(solid) and $position <= Math.right(solid) {
-				$position = F32.max($position, Math.right(solid))
+			} else if delta < 0 and body.x >= solid.right() and $position <= solid.right() {
+				$position = F32.max($position, solid.right())
 				$hit = Bool.True
 			}
 		}
@@ -41,18 +41,18 @@ move_y = |body, delta, solids, one_way| {
 	var $position = body.y + delta
 	var $hit = Bool.False
 	for solid in solids {
-		if overlap(body.x, Math.right(body), solid.x, Math.right(solid)) {
-			if delta > 0 and Math.bottom(body) <= solid.y and $position + body.height >= solid.y {
+		if overlap(body.x, body.right(), solid.x, solid.right()) {
+			if delta > 0 and body.bottom() <= solid.y and $position + body.height >= solid.y {
 				$position = F32.min($position, solid.y - body.height)
 				$hit = Bool.True
-			} else if delta < 0 and body.y >= Math.bottom(solid) and $position <= Math.bottom(solid) {
-				$position = F32.max($position, Math.bottom(solid))
+			} else if delta < 0 and body.y >= solid.bottom() and $position <= solid.bottom() {
+				$position = F32.max($position, solid.bottom())
 				$hit = Bool.True
 			}
 		}
 	}
 	for one_way_rect in one_way {
-		if overlap(body.x, Math.right(body), one_way_rect.x, Math.right(one_way_rect)) and delta > 0 and Math.bottom(body) <= one_way_rect.y and $position + body.height >= one_way_rect.y {
+		if overlap(body.x, body.right(), one_way_rect.x, one_way_rect.right()) and delta > 0 and body.bottom() <= one_way_rect.y and $position + body.height >= one_way_rect.y {
 			$position = F32.min($position, one_way_rect.y - body.height)
 			$hit = Bool.True
 		}

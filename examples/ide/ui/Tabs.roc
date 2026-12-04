@@ -3,40 +3,40 @@
 ## The backing List keeps rendering straightforward. Stable document IDs stay
 ## on the items themselves; this type owns only collection and selection logic.
 Tabs(a) := {
-	items : List(a),
+	values : List(a),
 	active_index : [NoIndex, Index(U64)],
 	next_id : U64,
 }.{
 	from_list : List(a), [NoIndex, Index(U64)], U64 -> Tabs(a)
-	from_list = |items, requested, next_id| {
+	from_list = |values, requested, next_id| {
 		active_index = match requested {
-			_ if items.is_empty() => NoIndex
-			Index(index) if index < items.len() => Index(index)
+			_ if values.is_empty() => NoIndex
+			Index(index) if index < values.len() => Index(index)
 			_ => Index(0)
 		}
-		{ items, active_index, next_id }
+		{ values, active_index, next_id }
 	}
 
 	single : a, U64 -> Tabs(a)
-	single = |item, next_id| { items: [item], active_index: Index(0), next_id }
+	single = |item, next_id| { values: [item], active_index: Index(0), next_id }
 
 	items : Tabs(a) -> List(a)
-	items = |self| self.items
+	items = |self| self.values
 
 	active : Tabs(a) -> Try(a, [NoActiveTab])
 	active = |self| match self.active_index {
 		NoIndex => Err(NoActiveTab)
-		Index(index) => self.items.get(index).map_err(|_| NoActiveTab)
+		Index(index) => self.values.get(index).map_err(|_| NoActiveTab)
 	}
 
 	is_active : Tabs(a), U64 -> Bool
 	is_active = |self, index| self.active_index == Index(index)
 
 	find : Tabs(a), (a -> Bool) -> Try(a, [NotFound])
-	find = |self, predicate| self.items.find_first(predicate).map_err(|_| NotFound)
+	find = |self, predicate| self.values.find_first(predicate).map_err(|_| NotFound)
 
 	activate : Tabs(a), (a -> Bool) -> Tabs(a)
-	activate = |self, predicate| match find_index(self.items, predicate, 0) {
+	activate = |self, predicate| match find_index(self.values, predicate, 0) {
 		Err(_) => self
 		Ok(index) => { ..self, active_index: Index(index) }
 	}
@@ -44,18 +44,18 @@ Tabs(a) := {
 	open : Tabs(a), (U64 -> a) -> { tabs : Tabs(a), id : U64 }
 	open = |self, make_item| {
 		id = self.next_id
-		next_items = self.items.append(make_item(id))
-		{ tabs: { items: next_items, active_index: Index(next_items.len() - 1), next_id: id + 1 }, id }
+		next_items = self.values.append(make_item(id))
+		{ tabs: { values: next_items, active_index: Index(next_items.len() - 1), next_id: id + 1 }, id }
 	}
 
 	update : Tabs(a), (a -> Bool), (a -> a) -> Tabs(a)
-	update = |self, predicate, transform| { ..self, items: self.items.map(|item| if (predicate(item)) transform(item) else item) }
+	update = |self, predicate, transform| { ..self, values: self.values.map(|item| if (predicate(item)) transform(item) else item) }
 
 	close : Tabs(a), (a -> Bool) -> Tabs(a)
-	close = |self, predicate| match find_index(self.items, predicate, 0) {
+	close = |self, predicate| match find_index(self.values, predicate, 0) {
 		Err(_) => self
 		Ok(index) => {
-			remaining = self.items.drop_at(index)
+			remaining = self.values.drop_at(index)
 			active_index = match self.active_index {
 				NoIndex => NoIndex
 				Index(_current) if remaining.is_empty() => NoIndex
@@ -64,7 +64,7 @@ Tabs(a) := {
 				Index(_) if index < remaining.len() => Index(index)
 				Index(_) => Index(remaining.len() - 1)
 			}
-			{ ..self, items: remaining, active_index }
+			{ ..self, values: remaining, active_index }
 		}
 	}
 }

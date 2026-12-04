@@ -45,7 +45,7 @@ Warehouse := {
 	}
 
 	## The warehouse owns plain geometry and needs only its floor shader.
-	render! : Draw.Frame, Shader.Shader(FloorShaderUniforms), WarehouseAssets, Camera => Try({}, Draw.ScopeError)
+	render! : Draw.Frame, Shader.Shader(FloorShaderUniforms), WarehouseAssets, Camera => Try({}, [ScopeLimit, ScopeUnavailable])
 	render! = |frame, floor_shader, model, camera| {
 		draw_floor!(frame, floor_shader, model, camera)?
 		draw_walls!(frame, model, camera)?
@@ -92,7 +92,7 @@ Warehouse := {
 
 }
 
-draw_floor! : Draw.Frame, Shader.Shader(Warehouse.FloorShaderUniforms), Warehouse.WarehouseAssets, Camera => Try({}, Draw.ScopeError)
+draw_floor! : Draw.Frame, Shader.Shader(Warehouse.FloorShaderUniforms), Warehouse.WarehouseAssets, Camera => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_floor! = |frame, floor_shader, model, camera| {
 	bounds = get_bounds(Warehouse.layout.position, Warehouse.layout.size)
 	floor_y = bounds.min_y - 1
@@ -100,7 +100,7 @@ draw_floor! = |frame, floor_shader, model, camera| {
 	frame.with_shader!(floor_shader, |floor_frame| Drawing.draw_quad!(floor_frame, floor, |point| point))
 }
 
-draw_walls! : Draw.Frame, Warehouse.WarehouseAssets, Camera => Try({}, Draw.ScopeError)
+draw_walls! : Draw.Frame, Warehouse.WarehouseAssets, Camera => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_walls! = |frame, model, camera| {
 	bounds = get_bounds(Warehouse.layout.position, Warehouse.layout.size)
 	back_wall = { texture: model.wall, top_left: camera.project(Physics.point(bounds.min_x, bounds.max_y, bounds.min_z - 2)), bottom_left: camera.project(Physics.point(bounds.min_x, bounds.min_y, bounds.min_z - 2)), bottom_right: camera.project(Physics.point(bounds.max_x, bounds.min_y, bounds.min_z - 2)), top_right: camera.project(Physics.point(bounds.max_x, bounds.max_y, bounds.min_z - 2)), tint: 0xd2d9df.Color }
@@ -109,7 +109,7 @@ draw_walls! = |frame, model, camera| {
 	Drawing.draw_quad!(frame, side_wall, |point| point)
 }
 
-draw_crate! : Draw.Frame, Warehouse.WarehouseAssets, Camera, Warehouse.Crate => Try({}, Draw.ScopeError)
+draw_crate! : Draw.Frame, Warehouse.WarehouseAssets, Camera, Warehouse.Crate => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_crate! = |frame, model, camera, crate| {
 	bounds = get_bounds(crate.position, crate.size)
 	if crate.casts_shadow {

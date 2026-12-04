@@ -24,7 +24,7 @@ for entrypoint in "${example_entrypoints[@]}"; do
 		echo "Error: example entrypoint does not exist: $entrypoint" >&2
 		exit 1
 	fi
-	run_roc_check "$roc_command" check "$entrypoint"
+	run_roc_check "$roc_command" check --no-cache "$entrypoint"
 done
 
 while IFS= read -r entrypoint; do
@@ -37,5 +37,5 @@ while IFS= read -r entrypoint; do
 		echo "Error: benchmark entrypoint does not exist: $entrypoint" >&2
 		exit 1
 	fi
-	run_roc_check "$roc_command" check "$entrypoint"
+	run_roc_check "$roc_command" check --no-cache "$entrypoint"
 done < <(find bench -maxdepth 2 -type f -name '*.roc' -print | LC_ALL=C sort)
