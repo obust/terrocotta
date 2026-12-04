@@ -12,12 +12,12 @@ cd "$root_dir"
 roc_command="${ROC:-roc}"
 
 validate_roc_version "$root_dir" "$roc_command"
-run_roc_test "$roc_command" test package/main.roc
+run_roc_test "$roc_command" test --no-cache package/main.roc
 
 for entrypoint in "${example_entrypoints[@]}"; do
 	if [[ ! -f $entrypoint ]]; then
 		echo "Error: example entrypoint does not exist: $entrypoint" >&2
 		exit 1
 	fi
-	run_roc_test "$roc_command" test "$entrypoint"
+	run_roc_test "$roc_command" test --no-cache "$entrypoint"
 done
