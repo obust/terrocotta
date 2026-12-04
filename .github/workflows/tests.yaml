@@ -51,5 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-roc
+        with:
+          cache-key-suffix: ${{ matrix.os }}
       - name: Run package tests
         run: scripts/test.sh
