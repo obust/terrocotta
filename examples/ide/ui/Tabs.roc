@@ -18,7 +18,7 @@ Tabs(a) := {
 	}
 
 	single : a, U64 -> Tabs(a)
-	single = |item, next_id| { items: [item], active_index: Index(0), next_id }
+	single = |item, next_id| { values: [item], active_index: Index(0), next_id }
 
 	items : Tabs(a) -> List(a)
 	items = |self| self.values
@@ -45,11 +45,11 @@ Tabs(a) := {
 	open = |self, make_item| {
 		id = self.next_id
 		next_items = self.values.append(make_item(id))
-		{ tabs: { items: next_items, active_index: Index(next_items.len() - 1), next_id: id + 1 }, id }
+		{ tabs: { values: next_items, active_index: Index(next_items.len() - 1), next_id: id + 1 }, id }
 	}
 
 	update : Tabs(a), (a -> Bool), (a -> a) -> Tabs(a)
-	update = |self, predicate, transform| { ..self, items: self.values.map(|item| if (predicate(item)) transform(item) else item) }
+	update = |self, predicate, transform| { ..self, values: self.values.map(|item| if (predicate(item)) transform(item) else item) }
 
 	close : Tabs(a), (a -> Bool) -> Tabs(a)
 	close = |self, predicate| match find_index(self.values, predicate, 0) {
@@ -64,7 +64,7 @@ Tabs(a) := {
 				Index(_) if index < remaining.len() => Index(index)
 				Index(_) => Index(remaining.len() - 1)
 			}
-			{ ..self, items: remaining, active_index }
+			{ ..self, values: remaining, active_index }
 		}
 	}
 }
