@@ -73,10 +73,7 @@ RobotKinematics := {
 			),
 		)
 
-		ground = match Physics.origin.plane_with_normal(Physics.vector(0, 1, 0)) {
-			Ok(plane) => plane
-			Err(ZeroNormal) => crash "unit normal cannot be zero"
-		}
+		Ok(ground) = Physics.origin.plane_with_normal(Physics.vector(0, 1, 0))
 
 		{
 			base: Physics.origin,
