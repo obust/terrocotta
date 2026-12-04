@@ -13,19 +13,23 @@ import ../render/PickupView
 import Level
 
 Render := [].{
-	draw! : Draw.Frame, Bounds, GameAssets, Level, Game.World => Try({}, Draw.ScopeError)
+	draw! : Draw.Frame, Bounds, GameAssets, Level, Game.World => Try({}, [ScopeLimit, ScopeUnavailable])
 	draw! = |frame, bounds, assets, level, world| {
 		frame.rectangle!({ x: bounds.position.x, y: bounds.position.y, width: bounds.size.w, height: bounds.size.h, style: Draw.filled((0x7fc8e8.Color).to_rrt()) })
 		fit = (bounds.size.w / Level.view_width).min(bounds.size.h / Level.view_height)
-		camera = Camera.new({ target: world.camera, offset: { x: bounds.position.x + bounds.size.w * 0.5, y: bounds.position.y + bounds.size.h * 0.5 }, rotation: 0, zoom: fit })
-		frame.with_camera!(
-			camera,
-			|world_frame| {
-				draw_world!(world_frame, assets, level, world)
+		match Camera.new({ target: world.camera, offset: { x: bounds.position.x + bounds.size.w * 0.5, y: bounds.position.y + bounds.size.h * 0.5 }, rotation: 0, zoom: fit }) {
+			Ok(camera) => {
+				frame.with_camera!(
+					camera,
+					|world_frame| {
+						draw_world!(world_frame, assets, level, world)
+						Ok({})
+					},
+				)?
 				Ok({})
-			},
-		)?
-		Ok({})
+			}
+			Err(_) => Ok({})
+		}
 	}
 }
 

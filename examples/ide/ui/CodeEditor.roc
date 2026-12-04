@@ -120,7 +120,7 @@ view_editor = |font, metrics, buffer, editor| {
 	)
 }
 
-draw_editor! : Draw.Frame, Bounds, Font, CodeEditor.FontMetrics, Buffer, CodeEditor.Model, { start : U64, end : U64 } => Try({}, Draw.ScopeError)
+draw_editor! : Draw.Frame, Bounds, Font, CodeEditor.FontMetrics, Buffer, CodeEditor.Model, { start : U64, end : U64 } => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_editor! = |frame, bounds, font, metrics, buffer, editor, selection| {
 	advance = metrics.glyph_advance
 	line_h = metrics.line_height
@@ -133,7 +133,7 @@ draw_editor! = |frame, bounds, font, metrics, buffer, editor, selection| {
 	cursor = Buffer.position_at(buffer, editor.cursor)
 
 	fill_rect! = |x, y, rect_w, rect_h, color| frame.rectangle!({ x, y, width: rect_w, height: rect_h, style: Draw.filled(color) })
-	draw_text! = |x, y, content, color| frame.text!({ pos: { x, y }, text: content, size: font_size, spacing: spacing, color, font })
+	draw_text! = |x, y, content, color| frame.text!({ position: { x, y }, text: content, size: font_size, spacing: spacing, color, font: Loaded(font) })
 
 	active_color = theme.palette.surface.base.content.with_alpha(12).to_rrt()
 	selection_color = theme.palette.selected(theme.palette.surface.base).fill.to_rrt()
@@ -233,7 +233,7 @@ draw_source_range! = |frame, font, buffer, line, start, end, origin_x, y, metric
 	var $offset = start
 	for run in Str.split_on(Buffer.text_in(buffer, start, end), "\t") {
 		if !run.is_empty() {
-			frame.text!({ pos: { x: origin_x + x_at_offset(buffer, line, $offset, metrics), y }, text: run, size: font_size, spacing, color, font })
+			frame.text!({ position: { x: origin_x + x_at_offset(buffer, line, $offset, metrics), y }, text: run, size: font_size, spacing, color, font: Loaded(font) })
 		}
 		$offset = $offset + run.count_utf8_bytes() + 1
 	}
@@ -297,7 +297,7 @@ editor_input_messages = |input, context, metrics| {
 
 keyboard_messages : Devices.Snapshot -> List(CodeEditor.Msg)
 keyboard_messages = |input| {
-	selecting = Keys.key_down(input, KeyLeftShift) or Keys.key_down(input, KeyRightShift)
+	selecting = input.is_key_down(KeyLeftShift) or input.is_key_down(KeyRightShift)
 	command = Keybindings.commands_for(input, Editor).first()
 	match command {
 		Ok(Copy) => [RequestCopy]
@@ -306,34 +306,34 @@ keyboard_messages = |input| {
 		Ok(Redo) => [RedoEdit]
 		_ => {
 			var $messages = []
-			if Keys.key_pressed(input, KeyLeft) {
+			if input.is_key_pressed(KeyLeft) {
 				$messages = $messages.append(MoveLeft(selecting))
 			}
-			if Keys.key_pressed(input, KeyRight) {
+			if input.is_key_pressed(KeyRight) {
 				$messages = $messages.append(MoveRight(selecting))
 			}
-			if Keys.key_pressed(input, KeyHome) {
+			if input.is_key_pressed(KeyHome) {
 				$messages = $messages.append(MoveHome(selecting))
 			}
-			if Keys.key_pressed(input, KeyEnd) {
+			if input.is_key_pressed(KeyEnd) {
 				$messages = $messages.append(MoveEnd(selecting))
 			}
-			if Keys.key_pressed(input, KeyUp) {
+			if input.is_key_pressed(KeyUp) {
 				$messages = $messages.append(MoveUp(selecting))
 			}
-			if Keys.key_pressed(input, KeyDown) {
+			if input.is_key_pressed(KeyDown) {
 				$messages = $messages.append(MoveDown(selecting))
 			}
-			if Keys.key_pressed(input, KeyBackspace) {
+			if input.is_key_pressed(KeyBackspace) {
 				$messages = $messages.append(DeleteBackward)
 			}
-			if Keys.key_pressed(input, KeyDelete) {
+			if input.is_key_pressed(KeyDelete) {
 				$messages = $messages.append(DeleteForward)
 			}
-			if Keys.key_pressed(input, KeyEnter) {
+			if input.is_key_pressed(KeyEnter) {
 				$messages = $messages.append(InsertLineBreak)
 			}
-			if Keys.key_pressed(input, KeyTab) {
+			if input.is_key_pressed(KeyTab) {
 				$messages = $messages.append(InsertTab)
 			}
 			$messages

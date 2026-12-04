@@ -44,8 +44,10 @@ Renderer := [].{
 
 	Placement : Paint.Placement
 
+	ScopeError : [ScopeLimit, ScopeUnavailable]
+
 	## Draw a solved layout through the scoped recursive traversal.
-	draw! : Drawing.Frame, Layout(payload), Size, (Drawing.Frame, Bounds, payload => Try({}, Drawing.ScopeError)) => Try({}, [Exit(I64)])
+	draw! : Drawing.Frame, Layout(payload), Size, (Drawing.Frame, Bounds, payload => Try({}, ScopeError)) => Try({}, [Exit(I64)])
 	draw! = |frame, layout, screen, draw_payload!| {
 		paint_data = layout.compute_paint_data().map_err(|_| Exit(1))?
 		data = layout.render_data()
@@ -68,7 +70,7 @@ Renderer := [].{
 	}
 
 	## Draw a solved layout by interpreting its linear Paint operation stream.
-	draw_paint! : Drawing.Frame, Layout(payload), Size, (Drawing.Frame, Bounds, payload => Try({}, Drawing.ScopeError)) => Try({}, [Exit(I64)])
+	draw_paint! : Drawing.Frame, Layout(payload), Size, (Drawing.Frame, Bounds, payload => Try({}, ScopeError)) => Try({}, [Exit(I64)])
 	draw_paint! = |frame, layout, screen, draw_payload!| {
 		paint = Paint.iter(layout, screen).map_err(|_| Exit(1))?
 		_ = draw_paint_scope!(frame, paint, draw_payload!).map_err(|_| Exit(1))?
@@ -114,12 +116,12 @@ Renderer := [].{
 	draw_text! = |frame, placement, content, style, font| {
 		draw_text : Drawing.Text
 		draw_text = {
-			pos: { x: placement.bounds.position.x, y: placement.bounds.position.y },
+			position: { x: placement.bounds.position.x, y: placement.bounds.position.y },
 			text: content,
 			size: style.font_size,
 			spacing: style.spacing,
 			color: Color.to_rrt(style.color),
-			font,
+			font: Loaded(font),
 		}
 		frame.text!(draw_text)
 	}
@@ -165,7 +167,7 @@ Renderer := [].{
 }
 
 ## Paint one node and its descendants through scoped host scissors.
-draw_node! : Drawing.Frame, RenderData(payload), U64, Size, Floating.Clip, List(Bounds), List(Bool), (Drawing.Frame, Bounds, payload => Try({}, Drawing.ScopeError)) => Try({}, [Exit(I64), ScopeLimit, ScopeUnavailable])
+draw_node! : Drawing.Frame, RenderData(payload), U64, Size, Floating.Clip, List(Bounds), List(Bool), (Drawing.Frame, Bounds, payload => Try({}, Renderer.ScopeError)) => Try({}, [Exit(I64), ScopeLimit, ScopeUnavailable])
 draw_node! = |frame, data, index, screen, clip, paint_bounds, needs_clip, draw_payload!| {
 	node = data.nodes.get(index).map_err(|_| Exit(1))?
 	subtree_paint_bounds = paint_bounds.get(index).map_err(|_| Exit(1))?
@@ -256,7 +258,7 @@ node_paint_bounds = |node| {
 
 ## Consume through the matching EndScissor, returning the remaining iterator.
 ## Each nested scope closes before an error is propagated to its caller.
-draw_paint_scope! : Drawing.Frame, Iter(Paint.Op(payload)), (Drawing.Frame, Bounds, payload => Try({}, Drawing.ScopeError)) => Try(Iter(Paint.Op(payload)), Drawing.ScopeError)
+draw_paint_scope! : Drawing.Frame, Iter(Paint.Op(payload)), (Drawing.Frame, Bounds, payload => Try({}, Renderer.ScopeError)) => Try(Iter(Paint.Op(payload)), Renderer.ScopeError)
 draw_paint_scope! = |frame, paint, draw_payload!| {
 	var $paint = paint
 	var $done = Bool.False

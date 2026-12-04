@@ -24,11 +24,9 @@ middle_top = 96
 draw_background! : Draw.Frame, GameAssets, Level => {}
 draw_background! = |frame, assets, level| {
 	frame.rectangle!({ x: level.bounds.x, y: level.bounds.y, width: level.bounds.width, height: level.bounds.height, style: Draw.filled(sky_color.to_rrt()) })
-	frame.texture!({ texture: assets.back, source: texture_source(assets.back), dest: level.bounds, origin: { x: 0, y: 0 }, rotation: 0, tint: Color.white.to_rrt() })
-	frame.texture!({ texture: assets.middle, source: texture_source(assets.middle), dest: { x: level.bounds.x, y: level.bounds.y + middle_top, width: level.bounds.width, height: level.bounds.height - middle_top }, origin: { x: 0, y: 0 }, rotation: 0, tint: Color.white.to_rrt() })
+	frame.texture!({ texture: assets.back, placement: Into(level.bounds), tint: Color.white.to_rrt() })
+	frame.texture!({ texture: assets.middle, placement: Into({ x: level.bounds.x, y: level.bounds.y + middle_top, width: level.bounds.width, height: level.bounds.height - middle_top }), tint: Color.white.to_rrt() })
 }
-
-texture_source = |texture| { x: 0, y: 0, width: texture.width.to_f32(), height: texture.height.to_f32() }
 
 draw_goal_door! : Draw.Frame, GameAssets, Level => {}
 draw_goal_door! = |frame, assets, level| {
@@ -52,7 +50,7 @@ draw_tilemap! = |frame, texture, level| {
 					width: if (tile.flags == 2147483648) 0 - level.tile_size else level.tile_size,
 					height: level.tile_size,
 				}
-				frame.texture!({ texture, source, dest: { x: level.bounds.x + U64.to_f32($x) * level.tile_size, y: level.bounds.y + U64.to_f32($y) * level.tile_size, width: level.tile_size, height: level.tile_size }, origin: { x: 0, y: 0 }, rotation: 0, tint: Color.white.to_rrt() })
+				frame.texture!({ texture, source: Region(source), placement: Into({ x: level.bounds.x + U64.to_f32($x) * level.tile_size, y: level.bounds.y + U64.to_f32($y) * level.tile_size, width: level.tile_size, height: level.tile_size }), tint: Color.white.to_rrt() })
 			}
 			$x = $x + 1
 		}

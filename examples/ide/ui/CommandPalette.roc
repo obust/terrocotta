@@ -227,16 +227,16 @@ input_messages : List(Result), U64, Devices.Snapshot -> List(CommandPalette.Msg)
 input_messages = |options, selected, input| {
 	count = options.len()
 	var $messages = []
-	if Keys.key_pressed(input, KeyEscape) {
+	if input.is_key_pressed(KeyEscape) {
 		$messages = $messages.append(Hide)
 	}
-	if Keys.key_pressed(input, KeyDown) {
+	if input.is_key_pressed(KeyDown) {
 		$messages = $messages.append(Select(next_selection(selected, count)))
 	}
-	if Keys.key_pressed(input, KeyUp) {
+	if input.is_key_pressed(KeyUp) {
 		$messages = $messages.append(Select(previous_selection(selected, count)))
 	}
-	if Keys.key_pressed(input, KeyEnter) {
+	if input.is_key_pressed(KeyEnter) {
 		$messages = match options.get(selected) {
 			Ok(result) => $messages.append(message_for_result(result))
 			Err(_) => $messages
@@ -365,7 +365,7 @@ keybinds_view = |font| overlay_shell(
 )
 
 keybind_input_messages : Devices.Snapshot, bounds -> List(CommandPalette.Msg)
-keybind_input_messages = |input, _bounds| if (Keys.key_pressed(input, KeyEscape)) [Hide] else []
+keybind_input_messages = |input, _bounds| if (input.is_key_pressed(KeyEscape)) [Hide] else []
 
 keybind_row : Keybindings.CommandInfo -> View(CommandPalette.Msg)
 keybind_row = |entry| box(
@@ -447,7 +447,7 @@ expect {
 	match (
 		input_messages(options, 0, Devices.none.with_key_pressed(KeyDown)),
 		input_messages(options, 1, Devices.none.with_key_pressed(KeyEnter)),
-		input_messages(options, 0, Devices.none.with_text_input([62])),
+		input_messages(options, 0, Devices.none.with_text_input(">")),
 	) {
 		([Select(1)], [ChooseFile("b.html")], []) => Bool.True
 		_ => Bool.False

@@ -125,7 +125,7 @@ apply_pose_preset = |model, preset| match preset {
 	LongReachPose => { ..model, target: Physics.point(205, 105, 35), arm: model.arm.with_elbow_up(False) }
 }
 
-draw_shadow! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, Draw.ScopeError)
+draw_shadow! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_shadow! = |frame, palette, camera, solution| {
 	for shadow in shadow_lines(palette, camera, solution) {
 		Drawing.draw_line!(frame, shadow, |point| point, 1)?
@@ -133,7 +133,7 @@ draw_shadow! = |frame, palette, camera, solution| {
 	Ok({})
 }
 
-draw_arm! : Draw.Frame, Shader.Shader(Robot.RobotShaderUniforms), Robot.RobotAssets, Colors, Camera, RobotKinematics.Solution => Try({}, Draw.ScopeError)
+draw_arm! : Draw.Frame, Shader.Shader(Robot.RobotShaderUniforms), Robot.RobotAssets, Colors, Camera, RobotKinematics.Solution => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_arm! = |frame, robot_shader, resources, palette, camera, solution| {
 	for outline in arm_outlines(resources, camera, solution) {
 		Drawing.draw_quad!(frame, outline, |point| point)?
@@ -149,7 +149,7 @@ draw_arm! = |frame, robot_shader, resources, palette, camera, solution| {
 	)
 }
 
-draw_joints! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, Draw.ScopeError)
+draw_joints! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_joints! = |frame, palette, camera, solution| {
 	for glow in joint_glows(palette, camera, solution) {
 		Drawing.draw_gradient!(frame, glow, |point| point, 1)?
@@ -160,7 +160,7 @@ draw_joints! = |frame, palette, camera, solution| {
 	Ok({})
 }
 
-draw_target! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, Draw.ScopeError)
+draw_target! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_target! = |frame, palette, camera, solution| {
 	for target_line in target_lines(palette, camera, solution) {
 		Drawing.draw_line!(frame, target_line, |point| point, 1)?
@@ -168,7 +168,7 @@ draw_target! = |frame, palette, camera, solution| {
 	Drawing.draw_circle!(frame, target_circle(palette, camera, solution), |point| point, 1)
 }
 
-draw_pga_construction! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, Draw.ScopeError)
+draw_pga_construction! : Draw.Frame, Colors, Camera, RobotKinematics.Solution => Try({}, [ScopeLimit, ScopeUnavailable])
 draw_pga_construction! = |frame, palette, camera, solution| {
 	for construction_line in pga_lines(palette, camera, solution) {
 		Drawing.draw_line!(frame, construction_line, |point| point, 1)?

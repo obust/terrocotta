@@ -29,7 +29,7 @@ RobotKinematics := {
 	solve = |arm, requested_target| {
 		target_offset = requested_target.sub(Physics.origin)
 		target_motor = target_offset.translation()
-		target = target_motor.apply_motor_point(Physics.origin)
+		target = target_motor.apply(Physics.origin)
 		target_coords = target.coords()
 
 		radial = (target_coords.x * target_coords.x + target_coords.z * target_coords.z).sqrt()
@@ -73,17 +73,20 @@ RobotKinematics := {
 			),
 		)
 
-		ground = Physics.origin.plane_from_point_normal(Physics.vector(0, 1, 0))
+		ground = match Physics.origin.plane_with_normal(Physics.vector(0, 1, 0)) {
+			Ok(plane) => plane
+			Err(ZeroNormal) => crash "unit normal cannot be zero"
+		}
 
 		{
 			base: Physics.origin,
 			elbow,
 			tool,
 			target,
-			target_ground: ground.project_point_plane(target),
+			target_ground: ground.project(target),
 			ground,
-			upper_axis: Physics.origin.line_from_points(elbow),
-			fore_axis: elbow.line_from_points(tool),
+			upper_axis: Physics.origin.line(elbow),
+			fore_axis: elbow.line(tool),
 			target_motor,
 			base_angle,
 			shoulder_angle,

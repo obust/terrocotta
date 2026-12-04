@@ -28,7 +28,7 @@ Explorer := [].{
 
 	Msg : [Toggle(Str), Open(Str), StartResize, Resize(F32), EndResize]
 
-	init! : Files.ReadDir, Assets.Store => Try(Model, [PermissionDenied, PathInvalid, NotFound, NotADirectory, ReadFailed, Busy, Unavailable, TooLarge, TextureLoadFailed, ResourceLimit])
+	init! : Files.ReadDir, Assets.Store => Try(Model, [PermissionDenied, PathInvalid, InvalidName, NotFound, NotADirectory, ReadFailed, Busy, Unavailable, TooLarge, TextureLoadFailed, ResourceLimit])
 	init! = |workspace, assets| {
 		tree = Workspace.discover!(workspace)?
 		icons : Icons

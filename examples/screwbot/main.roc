@@ -12,7 +12,7 @@
 ## This file owns app startup, input routing, and UI composition. Direct draw
 ## calls stack the warehouse and robot; components load their assets at startup.
 app [Model, Msg, program] {
-	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.12.3/default-5dNxpAJgNbQLwNCvyiSS44ReCG5bm2v34uKzFQH97rWC.tar.zst",
+	rr: platform "https://github.com/lukewilliamboswell/roc-ray/releases/download/0.14.0/default-FVprsBFbDLgQMWXEvpcuwJTuakRAeq1dV6jcfG71n8B8.tar.zst",
 	tc: "../../package/main.roc",
 }
 
@@ -49,24 +49,14 @@ Msg : Scene.Msg
 
 assets_dir = "examples/screwbot/assets"
 
-ShaderUniformType : [Array(U32), Bool, Float, Int, Sampler2D, Vec2, Vec3, Vec4, Unknown(U32)]
-
-capture_recording = Capture.default
-	.with_path("screwbot.png")
-	.with_format(Png)
-	.with_max_frames(1)
-	.with_scale(Full)
-	.with_timing(FixedStep)
-
 configure : List(Str) -> RayApp.Config
 configure = |_args| {
-	RayApp.default
-		.with_title("Screwbot // PGA Kinematics Lab")
-		.with_size({ width: 1280, height: 900 })
-		.with_resizable(True)
-		.with_permission(Directory(assets_dir, ReadOnly))
-		.with_output_dir("captures")
-		.with_frame_pacing(Uncapped)
+	title: "Screwbot // PGA Kinematics Lab",
+	size: { width: 1280, height: 900 },
+	resizing: Resizable,
+	permissions: [Directory({ path: assets_dir, mode: ReadOnly })],
+	output_dir: "captures",
+	frame_pacing: Uncapped,
 }
 
 init! : RayApp.InitCallback(
@@ -82,7 +72,6 @@ init! : RayApp.InitCallback(
 		RootNotFound,
 		RootNotDirectory,
 		RootUnreadable,
-		InvalidExpectedContentHash,
 		ManifestMissing,
 		ManifestUnreadable,
 		ManifestMalformed,
@@ -96,16 +85,23 @@ init! : RayApp.InitCallback(
 		ShaderLoadFailed,
 		UniformNotFound(Str),
 		UniformReflectionUnavailable,
-		UniformTypeMismatch({ name : Str, expected : ShaderUniformType, actual : ShaderUniformType }),
+		UniformTypeMismatch({ name : Str, expected : Shader.UniformType, actual : Shader.UniformType }),
 		UnsupportedUniformType(Str),
 		ResourceLimit,
 	],
 )
 init! = |io| {
-	if io.args!().contains("--capture") {
+	if io.read_args!().contains("--capture") {
+		capture_recording = Capture.recording({
+			path: "screwbot.png",
+			format: Png,
+			limit: Frames(1),
+			scale: Full,
+			timing: FixedStep,
+		}) ? |_| Exit(1)
 		_ = io.capture().start!(capture_recording) ? |_| Exit(1)
 	}
-	random_seed = io.entropy!()
+	random_seed = io.read_entropy!()
 	directory = io.files().open_dir_read!(assets_dir)?
 	store = Assets.open!(directory, IgnoreManifest)?
 	warehouse = Warehouse.init!(store)?
@@ -113,8 +109,8 @@ init! = |io| {
 	scene_target = Draw.RenderTexture.load!(Drawing.scene_size)?
 	# Math.Vec2 is a shader-encodable vec2; a plain { x, y } record is
 	# deliberately rejected.
-	floor_shader = Shader.from_source!({ vertex_source: "", fragment_source: floor_shader_source }, { time: 0.F32, target_uv: Math.zero, reachable: 0.F32, error_amount: 0.F32 })?
-	robot_shader = Shader.from_source!({ vertex_source: "", fragment_source: robot_shader_source }, { time: 0.F32, reachable: 0.F32, error_amount: 0.F32 })?
+	floor_shader = Shader.compile!(Fragment(floor_shader_source), { time: 0.F32, target_uv: Math.zero, reachable: 0.F32, error_amount: 0.F32 })?
+	robot_shader = Shader.compile!(Fragment(robot_shader_source), { time: 0.F32, reachable: 0.F32, error_amount: 0.F32 })?
 	render_resources = {
 		warehouse,
 		robot: robot_assets,

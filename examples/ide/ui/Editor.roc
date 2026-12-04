@@ -85,7 +85,8 @@ Editor := [].{
 	init! = |workspace, clipboard, assets, initial_path| {
 		font = Draw.load_store_font!(assets, { path: "JetBrainsMono-Regular.ttf", size: 36 })?
 		metrics = CodeEditor.metrics(font)
-		initial_content = workspace.read_text!(initial_path)?
+		initial_rel_path = Files.RelativePath.from_str(initial_path)?
+		initial_content = workspace.read_text!(initial_rel_path)?
 		initial_tab : Tab
 		initial_tab = {
 			id: 0,
@@ -105,7 +106,17 @@ Editor := [].{
 			Err(_) => {
 				opened = model.tabs.open(|id| { id, path, file: Loading })
 				workspace = model.workspace
-				Task.spawn_with!(input, || FileLoaded(opened.id, workspace.read_text!(path)), map_msg)
+				Task.spawn_with!(
+					input,
+					|| FileLoaded(
+						opened.id,
+						match Files.RelativePath.from_str(path) {
+							Ok(rel_path) => workspace.read_text!(rel_path)
+							Err(PathInvalid) => Err(PathInvalid)
+						},
+					),
+					map_msg,
+				)
 				{ ..model, tabs: opened.tabs }
 			}
 		}
@@ -374,7 +385,17 @@ save_active! = |model, input, map_msg| match model.tabs.active() {
 				## Persist a snapshot rather than the live buffer. If the user edits
 				## during the write, file_saved records only this snapshot as persisted.
 				payload = save_payload(loaded)
-				Task.spawn_with!(input, || FileSaved(id, workspace.write_text!(path, payload.encoded)), map_msg)
+				Task.spawn_with!(
+					input,
+					|| FileSaved(
+						id,
+						match Files.RelativePath.from_str(path) {
+							Ok(rel_path) => workspace.write_text!({ path: rel_path, contents: payload.encoded })
+							Err(PathInvalid) => Err(PathInvalid)
+						},
+					),
+					map_msg,
+				)
 				mark_saving(model, id, payload.snapshot)
 			}
 		}

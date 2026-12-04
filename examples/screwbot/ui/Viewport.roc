@@ -23,9 +23,9 @@ Viewport := [].{
 				events: [
 					OnPointer(
 						Box.box(
-							|event| if event.mouse.right {
+							|event| if event.mouse.is_button_down(Right) {
 								Camera(OrbitMove(event.position.x, event.position.y))
-							} else if event.mouse.left {
+							} else if event.mouse.is_button_down(Left) {
 								Robot(SetTarget(Camera.target_from_pointer(event, robot.target, camera)))
 							} else {
 								Camera(OrbitEnd)

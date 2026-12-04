@@ -149,10 +149,10 @@ expect {
 
 expect {
 	handler : Event.Handler(Str)
-	handler = OnKeyDown(Raw(12), "submit")
+	handler = OnKeyDown(KeyEnter, "submit")
 	mapped = handler.map(|msg| Parent(msg))
 	match mapped {
-		OnKeyDown(Raw(code), Parent(msg)) => code == 12 and msg == "submit"
+		OnKeyDown(KeyEnter, Parent(msg)) => msg == "submit"
 		_ => False
 	}
 }
@@ -165,8 +165,8 @@ expect {
 		OnPointerLeave("leave"),
 		OnPointerDown(Middle, "down"),
 		OnPointerReleased(Left, "released"),
-		OnKeyPressed(Raw(1), "pressed"),
-		OnKeyReleased(Raw(2), "released-key"),
+		OnKeyPressed(KeyA, "pressed"),
+		OnKeyReleased(KeyB, "released-key"),
 	]
 	mapped = List.map(handlers, |handler| handler.map(|msg| Parent(msg)))
 
@@ -177,8 +177,8 @@ expect {
 			OnPointerLeave(Parent("leave")),
 			OnPointerDown(Middle, Parent("down")),
 			OnPointerReleased(Left, Parent("released")),
-			OnKeyPressed(Raw(1), Parent("pressed")),
-			OnKeyReleased(Raw(2), Parent("released-key")),
+			OnKeyPressed(KeyA, Parent("pressed")),
+			OnKeyReleased(KeyB, Parent("released-key")),
 		] => True
 		_ => False
 	}
@@ -194,7 +194,7 @@ expect {
 			event : Event.PointerEvent
 			event = {
 				position: { x: 4, y: 8 },
-				mouse: { buttons: [], left: False, middle: False, right: False, wheel: 0, wheel_x: 0, wheel_y: 0, delta_x: 0, delta_y: 0, x: 4, y: 8 },
+				mouse: Devices.none.with_mouse_position({ x: 4, y: 8 }).mouse,
 				target: { id: 7, bounds: { x: 0, y: 0, width: 10, height: 10 } },
 			}
 			(Box.unbox(callback))(event) == Parent("4:7")

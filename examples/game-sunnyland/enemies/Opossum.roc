@@ -7,7 +7,7 @@ Opossum := [].{
 	}
 	update = |opossum, bounds, solids, one_way, dt| {
 		phase = opossum.phase + dt
-		direction = if (opossum.pos.x < bounds.x + 8 or opossum.pos.x > Math.right(bounds) - 8) 0 - opossum.facing else opossum.facing
+		direction = if (opossum.pos.x < bounds.x + 8 or opossum.pos.x > bounds.right() - 8) 0 - opossum.facing else opossum.facing
 		prepared = { ..opossum, facing: direction, velocity: { x: direction * 60, y: opossum.velocity.y } }
 		{ ..ground_update(prepared, direction * 60, solids, one_way, dt), phase }
 	}
